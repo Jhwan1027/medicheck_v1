@@ -64,12 +64,8 @@ export default function HistoryPage() {
 
   useEffect(() => {
     try {
-      const currentRaw = localStorage.getItem('ai-doctor-current');
       const historyRaw = localStorage.getItem('ai-doctor-history');
-      const current = currentRaw ? JSON.parse(currentRaw) : [];
-      const history = historyRaw ? JSON.parse(historyRaw) : [];
-      const ids = new Set(history.map(m => m.id));
-      const rawMsgs = [...history, ...current.filter(m => !ids.has(m.id))];
+      const rawMsgs = historyRaw ? JSON.parse(historyRaw) : [];
       setMessages(rawMsgs);
       setGroups(buildGroups(rawMsgs));
     } catch {}
@@ -79,21 +75,7 @@ export default function HistoryPage() {
     const idsToRemove = new Set([card.id, card.assistantId].filter(Boolean));
     const updated = messages.filter(m => !idsToRemove.has(m.id));
     try {
-      const historyRaw = localStorage.getItem('ai-doctor-history');
-      if (historyRaw) {
-        const history = JSON.parse(historyRaw);
-        localStorage.setItem('ai-doctor-history', JSON.stringify(history.filter(m => !idsToRemove.has(m.id))));
-      }
-      const currentRaw = localStorage.getItem('ai-doctor-current');
-      if (currentRaw) {
-        const current = JSON.parse(currentRaw);
-        const updatedCurrent = current.filter(m => !idsToRemove.has(m.id));
-        if (updatedCurrent.length > 0) {
-          localStorage.setItem('ai-doctor-current', JSON.stringify(updatedCurrent));
-        } else {
-          localStorage.removeItem('ai-doctor-current');
-        }
-      }
+      localStorage.setItem('ai-doctor-history', JSON.stringify(updated));
     } catch {}
     setMessages(updated);
     setGroups(buildGroups(updated));
@@ -129,7 +111,7 @@ export default function HistoryPage() {
               className="w-48 h-48 object-contain mb-4 opacity-90"
             />
             <p className="text-sm font-medium text-slate-500">아직 증상 기록이 없습니다.</p>
-            <p className="text-xs text-slate-400 mt-1">증상을 입력하면 여기에 기록이 남아요.</p>
+            <p className="text-xs text-slate-400 mt-1">채팅 후 ✏️ 새 채팅을 누르면 여기에 기록이 남아요.</p>
             <Link href="/" className="mt-5 bg-blue-600 hover:bg-blue-700 text-white text-sm px-5 py-2 rounded-xl transition-colors">
               증상 입력하러 가기
             </Link>

@@ -44,7 +44,7 @@ function safeLocalStorageSet(key, value) {
   }
 }
 
-const ChatInterface = forwardRef(function ChatInterface(_, ref) {
+const ChatInterface = forwardRef(function ChatInterface({ onLoadingChange }, ref) {
   const [messages, setMessages] = useState(() => {
     const raw = safeLocalStorageGet('ai-doctor-current');
     if (raw) {
@@ -59,6 +59,12 @@ const ChatInterface = forwardRef(function ChatInterface(_, ref) {
   const [inputText, setInputText] = useState('');
   const [selectedImage, setSelectedImage] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const recognitionRef = useRef(null);
+  const [speechSupported] = useState(() =>
+    typeof window !== 'undefined' &&
+    ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)
+  );
   const [isBodySelectorOpen, setIsBodySelectorOpen] = useState(false);
   const [bodyTooltipVisible, setBodyTooltipVisible] = useState(false);
   const bodyTooltipTimer = useRef(null);
@@ -98,6 +104,10 @@ const ChatInterface = forwardRef(function ChatInterface(_, ref) {
   }, [messages]);
 
   useEffect(() => {
+    onLoadingChange?.(isLoading);
+  }, [isLoading]);
+
+  useEffect(() => {
     function onAvatarChange(e) { setSelectedAvatar(e.detail); }
     window.addEventListener('avatarChange', onAvatarChange);
     return () => window.removeEventListener('avatarChange', onAvatarChange);
@@ -122,6 +132,28 @@ const ChatInterface = forwardRef(function ChatInterface(_, ref) {
     safeLocalStorageSet('ai-doctor-current', toSave);
   }, [messages]);
 
+  function handleMicClick() {
+    if (isRecording) {
+      recognitionRef.current?.abort();
+      setIsRecording(false);
+      return;
+    }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const r = new SR();
+    r.lang = 'ko-KR';
+    r.continuous = false;
+    r.interimResults = false;
+    r.onresult = (e) => {
+      const text = e.results[0][0].transcript;
+      setInputText(prev => prev ? prev + ' ' + text : text);
+    };
+    r.onend = () => setIsRecording(false);
+    r.onerror = () => setIsRecording(false);
+    recognitionRef.current = r;
+    r.start();
+    setIsRecording(true);
+  }
+
   function handleKeyDown(e) {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -131,6 +163,10 @@ const ChatInterface = forwardRef(function ChatInterface(_, ref) {
 
   async function handleSend() {
     if (isLoading) return;
+    if (isRecording) {
+      recognitionRef.current?.abort();
+      setIsRecording(false);
+    }
     if (!inputText.trim() && !selectedImage) return;
     if (inputText.length > 2000) return;
 
@@ -171,7 +207,12 @@ const ChatInterface = forwardRef(function ChatInterface(_, ref) {
       const response = await fetch('/api/diagnose', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: apiMessages, image: imageToSend }),
+        body: JSON.stringify({
+          messages: apiMessages,
+          image: imageToSend,
+          gender: safeLocalStorageGet('ai-doctor-gender') || '',
+          birthYear: safeLocalStorageGet('ai-doctor-birth-year') || '',
+        }),
         signal: controller.signal,
       });
 
@@ -304,6 +345,25 @@ const ChatInterface = forwardRef(function ChatInterface(_, ref) {
             )}
           </div>
           <ImageUpload onImageSelect={setSelectedImage} />
+          {speechSupported && (
+            <button
+              type="button"
+              onClick={handleMicClick}
+              className={`p-2 rounded-lg transition-colors self-center ${
+                isRecording
+                  ? 'text-red-500 bg-red-50 animate-pulse'
+                  : 'text-slate-400 hover:text-blue-600 hover:bg-blue-50'
+              }`}
+              title={isRecording ? '녹음 중지' : '음성 입력'}
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="9" y="2" width="6" height="11" rx="3"/>
+                <path d="M19 10a7 7 0 0 1-14 0"/>
+                <line x1="12" y1="19" x2="12" y2="22"/>
+                <line x1="8" y1="22" x2="16" y2="22"/>
+              </svg>
+            </button>
+          )}
           <div className="flex-1 relative">
             <textarea
               ref={textareaRef}

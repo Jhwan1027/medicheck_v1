@@ -8,6 +8,7 @@ import OnboardingModal from "@/components/OnboardingModal";
 
 export default function Home() {
   const chatRef = useRef(null);
+  const [chatLoading, setChatLoading] = useState(false);
   const [bannerVisible, setBannerVisible] = useState(() => {
     if (typeof window === 'undefined') return true;
     return localStorage.getItem('ai-doctor-banner-dismissed') !== 'true';
@@ -58,7 +59,8 @@ export default function Home() {
           </Link>
           <button
             onClick={() => chatRef.current?.startNewChat()}
-            className="bg-blue-500 hover:bg-blue-400 text-sm px-3 py-1 rounded transition-colors flex items-center gap-1.5"
+            disabled={chatLoading}
+            className="bg-blue-500 hover:bg-blue-400 text-sm px-3 py-1 rounded transition-colors flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             ✏️ 새 채팅
           </button>
@@ -98,7 +100,7 @@ export default function Home() {
       </div>
 
       {/* 채팅 */}
-      <ChatInterface ref={chatRef} />
+      <ChatInterface ref={chatRef} onLoadingChange={setChatLoading} />
 
       <SettingsModal
         isOpen={isSettingsOpen}
